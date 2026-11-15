@@ -10,12 +10,6 @@ const BENEFICIOS = [
   'Simulación de flujo y capacidad',
 ];
 
-const COLA_DEMO = [
-  { iniciales: 'CD', nombre: 'Carmen Delgado', detalle: 'Cardiología · 12 min', estado: 'Urgente', clase: 'urgente' },
-  { iniciales: 'JM', nombre: 'José A. Méndez', detalle: 'Medicina General · 8 min', estado: 'En espera', clase: 'espera' },
-  { iniciales: 'LG', nombre: 'Luisa F. Gómez', detalle: 'Medicina General · 5 min', estado: 'En espera', clase: 'espera' },
-];
-
 export function Login() {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
@@ -44,94 +38,51 @@ export function Login() {
 
   return (
     <main className="login">
-      <div className="login-ambiente" aria-hidden="true">
-        <span className="orbe orbe-1" />
-        <span className="orbe orbe-2" />
-        <span className="login-grid" />
+      <div className="aurora" aria-hidden="true">
+        <span className="aurora-onda aurora-1" />
+        <span className="aurora-onda aurora-2" />
+        <span className="aurora-onda aurora-3" />
+        <span className="aurora-onda aurora-4" />
+        <span className="aurora-onda aurora-5" />
+        <span className="aurora-velo" />
       </div>
 
-      <div className="login-barra">
-        <div className="login-barra-marca">
-          <span className="marca-icono" aria-hidden="true"><IconoMarca tam={20} /></span>
-          <div>
-            <strong>SIARF</strong>
-            <span>Sistema experto de atención clínica</span>
-          </div>
-        </div>
+      <div className="login-tema">
         <BotonTema />
       </div>
 
-      <div className="login-layout">
-        <aside className="login-panel">
-          <div className="login-panel-marca">
-            <span className="marca-icono" aria-hidden="true"><IconoMarca tam={28} /></span>
-            <div>
-              <strong>SIARF</strong>
-              <span>Sistema Inteligente de Atención Rápida</span>
-            </div>
-          </div>
+      <div className="login-capsula">
+        <aside className="login-capsula-marca">
+          <span className="login-logo" aria-hidden="true">
+            <IconoMarca tam={30} />
+          </span>
+          <h1>SIARF</h1>
+          <p>Gestión clínica inteligente</p>
 
-          <div className="login-panel-texto">
-            <span className="login-pill">
-              <span className="punto-vivo" aria-hidden="true" /> Sistema experto clínico
-            </span>
-            <h1>La sala de espera,<br /><em>por fin bajo control.</em></h1>
-            <p>
-              Recepción, orientación diagnóstica y simulación de flujo en una sola
-              historia. Menos papeleo, decisiones más claras.
-            </p>
-          </div>
+          <span className="login-capsula-linea" aria-hidden="true">
+            <i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i />
+          </span>
 
-          <ul className="login-beneficios">
+          <ul className="login-beneficios-mini">
             {BENEFICIOS.map((b) => (
               <li key={b}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="m5 12 4 4L19 6" />
                 </svg>
                 {b}
               </li>
             ))}
           </ul>
-
-          <div className="login-preview" aria-hidden="true">
-            <header>
-              <span className="login-preview-titulo">
-                <span className="punto-vivo" /> Cola en vivo
-              </span>
-              <span className="login-preview-hora">08:42</span>
-            </header>
-            <ul>
-              {COLA_DEMO.map((p) => (
-                <li key={p.nombre} className={p.clase === 'urgente' ? 'urgente' : ''}>
-                  <span className="avatar">{p.iniciales}</span>
-                  <span className="login-preview-info">
-                    <strong>{p.nombre}</strong>
-                    <span>{p.detalle}</span>
-                  </span>
-                  <span className={`badge ${p.clase}`}>{p.estado}</span>
-                </li>
-              ))}
-            </ul>
-            <footer>
-              <div><strong>3</strong><span>en espera</span></div>
-              <div><strong>8 min</strong><span>promedio</span></div>
-              <div><strong>92%</strong><span>certeza</span></div>
-            </footer>
-          </div>
-
-          <p className="login-panel-pie">
-            La orientación del sistema experto no sustituye el juicio del médico.
-          </p>
         </aside>
 
-        <section className="login-acceso">
-          <form className="login-form" onSubmit={enviar} aria-busy={enviando}>
-            <div className="login-marca">
-              <p className="sobre-titulo">Acceso del personal</p>
-              <h2>Bienvenido de nuevo</h2>
-              <p className="entradilla">Ingrese para abrir su jornada clínica en SIARF.</p>
-            </div>
+        <section className="login-capsula-form">
+          <header className="login-form-cab">
+            <p className="login-eyebrow">Acceso del personal</p>
+            <h2>Iniciar sesión</h2>
+            <p className="muted">Ingrese con su cuenta institucional para abrir la jornada.</p>
+          </header>
 
+          <form className="login-form" onSubmit={enviar} aria-busy={enviando}>
             <label>
               Correo electrónico
               <span className="campo-icono">
@@ -185,9 +136,14 @@ export function Login() {
             </label>
 
             <ErrorMsg texto={error} />
-            <button className="primario" disabled={enviando}>
-              {enviando ? 'Conectando…' : 'Iniciar sesión'}
+
+            <button className="primario login-entrar" disabled={enviando}>
+              {enviando ? 'Conectando…' : 'Entrar al sistema'}
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
             </button>
+
             {enviando && (
               <p className="muted pequeno" role="status">
                 Si el servidor estaba inactivo puede tardar hasta un minuto en responder.

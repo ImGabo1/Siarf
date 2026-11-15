@@ -56,16 +56,6 @@ export function Simulacion() {
 
   return (
     <div className="columna sim-contenido">
-      <header className="pagina-cab admin-cab">
-        <div>
-          <p className="sobre-titulo">Simulación de flujo</p>
-          <h1>Simulador de consultorio</h1>
-          <p className="muted">
-            Prueba distintos escenarios de llegada y capacidad para ver cómo se comportan los tiempos de espera y detectar cuellos de botella.
-          </p>
-        </div>
-      </header>
-
       <Parametros
         config={config}
         onChange={setConfig}
@@ -307,9 +297,9 @@ function Reproductor({ corrida }: { corrida: Corrida }) {
         </label>
         <div className="reloj-grande">
           <span className="reloj">{relojSim(t)}</span>
-          <span className="membro">minutos simulados</span>
+          <span className="membro">hora simulada</span>
         </div>
-        <div className="estado-sistema">
+        <div className="estado-simulacion">
           <span className="etiqueta">En el sistema</span>
           <strong>{punto?.enSistema ?? 0}</strong>
           <span className="etiqueta">Cola recepción</span>
@@ -321,18 +311,22 @@ function Reproductor({ corrida }: { corrida: Corrida }) {
         type="range" min={0} max={resultado.finMin} step={0.5} value={t}
         onChange={(e) => { setJugando(false); setT(Number(e.target.value)); }}
         aria-label="Línea de tiempo de la simulación" className="deslizador"
+        style={{
+          background: `linear-gradient(90deg, var(--primario-brillo) 0%, var(--primario) ${Math.round((t / Math.max(1, resultado.finMin)) * 100)}%, var(--primario-suave) ${Math.round((t / Math.max(1, resultado.finMin)) * 100)}%)`,
+        }}
       />
 
       <div className="plano-wrap">
         <Plano config={config} timeline={resultado.timeline} t={t} />
       </div>
 
-      <div className="leyenda-repro">
-        <span><i className="pac" /> Normal</span>
-        <span><i className="pac urgente" /> Urgente</span>
-        <span><i className="cuadro" /> Libre</span>
-        <span><i className="cuadro ocupado" /> Ocupado</span>
-        <span className="muted">Tarjeta ámbar/roja: sala de espera con 3+/6+ pacientes</span>
+      <div className="leyenda-repro" aria-label="Leyenda del plano del hospital">
+        <span><i className="leyenda-punto libre" /> Libre</span>
+        <span><i className="leyenda-punto consulta" /> En consulta normal</span>
+        <span><i className="leyenda-punto urgente" /> En consulta urgente</span>
+        <span><i className="leyenda-silueta" /> Espera normal</span>
+        <span><i className="leyenda-silueta urgente" /> Espera urgente</span>
+        <span><i className="leyenda-borde" /> Saturado 3+</span>
       </div>
 
       <SerieCola resultado={resultado} t={t} />

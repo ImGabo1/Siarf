@@ -28,6 +28,14 @@ function saludo(): string {
   return 'Buenas noches';
 }
 
+/** «Dra. Elena Ríos» → «Elena», para un saludo más natural. */
+function primerNombre(nombre: string | undefined): string {
+  const partes = (nombre ?? '').trim().split(/\s+/).filter(Boolean);
+  const titulos = new Set(['dr', 'dr.', 'dra', 'dra.', 'lic', 'lic.', 'sr', 'sr.', 'sra', 'sra.']);
+  const sinTitulo = titulos.has((partes[0] ?? '').toLowerCase()) ? partes.slice(1) : partes;
+  return sinTitulo[0] ?? partes[0] ?? 'colega';
+}
+
 function fechaHoy(): string {
   const texto = new Date().toLocaleDateString('es-VE', { weekday: 'long', day: 'numeric', month: 'long' });
   return texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -68,28 +76,73 @@ export function Doctor() {
     });
   }, [lista, filtro, q]);
 
+  const siguiente = useMemo(() => lista.find((v) => v.estado === 'espera') ?? null, [lista]);
+
   const atenderSiguiente = () => {
-    const siguiente = lista.find((v) => v.estado === 'espera');
     if (siguiente) setSel(siguiente.id);
   };
 
+  const esperaClase = (min: number) => (min >= 45 ? ' critica' : min >= 20 ? ' larga' : '');
+
   return (
     <div>
-      <header className="pagina-cab">
-        <div>
+      <section className="jornada-hero" aria-label="Resumen de la jornada">
+        <div className="jornada-hero-texto">
           <p className="sobre-titulo">Mi jornada</p>
-          <h1>{saludo()}, {usuario?.nombre.split(' ')[0]}</h1>
-          <p className="muted">{fechaHoy()}</p>
+          <h1>{saludo()}, {primerNombre(usuario?.nombre)}</h1>
+          <p className="jornada-fecha">
+            {fechaHoy()}
+            <span className="jornada-sep" aria-hidden="true" />
+            {stats.enEspera === 0
+              ? 'Sin pacientes en espera'
+              : `${stats.enEspera} ${stats.enEspera === 1 ? 'paciente en espera' : 'pacientes en espera'}`}
+          </p>
+          <div className="jornada-hero-pie">
+            <span className="jornada-live">
+              <span className="punto-vivo" aria-hidden="true" /> En vivo · se actualiza cada 10 s
+            </span>
+            <span className="jornada-turno">
+              <IconoPulso /> Turno activo
+            </span>
+          </div>
         </div>
-        <div className="acciones">
-          <span className="badge consulta sin-punto">
-            <span className="punto-vivo" aria-hidden="true" /> Actualización automática
+
+        <div className={`jornada-siguiente${siguiente ? '' : ' sin-paciente'}`}>
+          <span className="jornada-siguiente-etiqueta">
+            <span className="punto-vivo" aria-hidden="true" /> Siguiente en la cola
           </span>
-          <button className="primario" onClick={atenderSiguiente} disabled={stats.enEspera === 0}>
-            Atender siguiente
+
+          {siguiente ? (
+            <div className="jornada-siguiente-paciente">
+              <span className={`avatar${siguiente.prioridad === 'urgente' ? ' urgente' : ''}`} aria-hidden="true">
+                {iniciales(siguiente.pacienteNombre)}
+              </span>
+              <div className="jornada-siguiente-datos">
+                <strong>{siguiente.pacienteNombre}</strong>
+                <span>{siguiente.edad} años · {siguiente.especialidadNombre}</span>
+              </div>
+              <span className={`jornada-espera${esperaClase(siguiente.minutosEspera)}`}>
+                {siguiente.minutosEspera} min
+              </span>
+            </div>
+          ) : (
+            <p className="jornada-siguiente-vacio">
+              La cola está al día. Cuando recepción registre una llegada, aparecerá aquí.
+            </p>
+          )}
+
+          {siguiente?.prioridad === 'urgente' && (
+            <span className="jornada-urgente">Prioridad urgente</span>
+          )}
+
+          <button className="primario jornada-cta" onClick={atenderSiguiente} disabled={!siguiente}>
+            {siguiente ? 'Atender siguiente' : 'Sin pacientes'}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
           </button>
         </div>
-      </header>
+      </section>
 
       <section className="resumen-dia" aria-label="Resumen de la jornada">
         <Stat
@@ -154,6 +207,18 @@ export function Doctor() {
               placeholder="Buscar por nombre o cédula…"
               aria-label="Buscar paciente en la cola"
             />
+            {q && (
+              <button
+                type="button"
+                className="buscador-limpiar"
+                onClick={() => setQ('')}
+                aria-label="Limpiar búsqueda"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            )}
           </div>
 
           <div className="cola-herramientas">
@@ -182,11 +247,12 @@ export function Doctor() {
             <ul className="lista-sin-vineta cola" aria-live="polite">
               {visibles.map((v) => {
                 const activo = sel === v.id;
-                const esperaClase = v.minutosEspera >= 45 ? ' critica' : v.minutosEspera >= 20 ? ' larga' : '';
+                const enConsulta = v.estado === 'en_consulta';
+                const pctEspera = Math.min(100, Math.round((v.minutosEspera / 60) * 100));
                 return (
                   <li key={v.id}>
                     <button
-                      className={`item-cola${activo ? ' activo' : ''}${v.prioridad === 'urgente' ? ' urgente' : ''}`}
+                      className={`item-cola${activo ? ' activo' : ''}${v.prioridad === 'urgente' ? ' urgente' : ''}${enConsulta ? ' en-consulta' : ''}`}
                       onClick={() => setSel(v.id)}
                       aria-current={activo ? 'true' : undefined}
                     >
@@ -194,16 +260,29 @@ export function Doctor() {
                         {iniciales(v.pacienteNombre)}
                       </span>
                       <span className="cola-info">
-                        <span className="cola-nombre">{v.pacienteNombre}</span>
+                        <span className="cola-fila">
+                          <span className="cola-nombre">{v.pacienteNombre}</span>
+                          {v.prioridad === 'urgente' && !enConsulta && <span className="cola-marca-urgente">Urgente</span>}
+                        </span>
                         <span className="cola-meta">
                           {v.edad} años · {v.especialidadNombre}
                         </span>
-                        <span className={`cola-espera${esperaClase}`}>
-                          {v.estado === 'en_consulta' ? 'En consulta' : `${v.minutosEspera} min en espera`}
+                        <span className={`cola-espera${esperaClase(v.minutosEspera)}`}>
+                          <span className="cola-espera-texto">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                              <circle cx="12" cy="12" r="9" />
+                              <path d="M12 7v5l3 2" />
+                            </svg>
+                            {enConsulta ? `${v.minutosEspera} min en consulta` : `${v.minutosEspera} min en espera`}
+                          </span>
+                          {!enConsulta && (
+                            <span className="cola-medidor" aria-hidden="true">
+                              <i style={{ width: `${pctEspera}%` }} />
+                            </span>
+                          )}
                         </span>
                       </span>
-                      {v.estado === 'en_consulta' && <span className="badge consulta">En consulta</span>}
-                      {v.prioridad === 'urgente' && v.estado !== 'en_consulta' && <span className="badge urgente">Urgente</span>}
+                      {enConsulta && <span className="badge consulta">En consulta</span>}
                     </button>
                   </li>
                 );
@@ -284,24 +363,24 @@ function Detalle({ id, onCambio }: { id: number; onCambio: () => void }) {
 
   return (
     <div className="columna">
-      <Tarjeta>
+      <Tarjeta className="tarjeta-paciente">
         <div className="paciente-cab">
           <div className="paciente-identidad">
             <span className={`avatar grande${v.prioridad === 'urgente' ? ' urgente' : ''}`} aria-hidden="true">
               {iniciales(v.paciente.nombre)}
             </span>
-            <div>
-              <h2>
-                {v.paciente.nombre}
+            <div className="paciente-datos">
+              <div className="paciente-titulo">
+                <h2>{v.paciente.nombre}</h2>
                 {v.prioridad === 'urgente' && <span className="etiqueta-urgente">URGENTE</span>}
-              </h2>
+              </div>
               <p className="muted">
                 {v.paciente.cedula} · {v.paciente.edad} años · {v.paciente.sexo === 'F' ? 'Femenino' : 'Masculino'}
                 {v.paciente.telefono && (
                   <> · <a href={`tel:${v.paciente.telefono}`}>{v.paciente.telefono}</a></>
                 )}
               </p>
-              <div className="acciones" style={{ marginTop: 6 }}>
+              <div className="acciones paciente-badges">
                 <BadgeEstado estado={v.estado} />
               </div>
             </div>
@@ -344,10 +423,10 @@ function Detalle({ id, onCambio }: { id: number; onCambio: () => void }) {
           {v.sintomas.length === 0 ? (
             <p className="muted">Sin síntomas registrados.</p>
           ) : (
-            <ul className="chips">
+            <ul className="chips sintomas">
               {v.sintomas.map((s) => (
                 <li key={s.codigo} className={s.intensidad >= 4 ? 'fuerte' : ''}>
-                  {s.nombre}
+                  <span className="sintoma-nombre">{s.nombre}</span>
                   <span className="puntos" aria-label={`Intensidad ${s.intensidad} de 5`} title={`Intensidad ${s.intensidad}/5`}>
                     {[1, 2, 3, 4, 5].map((n) => (
                       <i key={n} className={n <= s.intensidad ? 'on' : ''} />
@@ -365,13 +444,16 @@ function Detalle({ id, onCambio }: { id: number; onCambio: () => void }) {
             <p className="muted">Sin inferencias registradas para esta visita.</p>
           ) : (
             <ul className="lista-sin-vineta razonamiento">
-              {v.inferencias.map((i) => (
+              {v.inferencias.map((i, idx) => (
                 <li key={i.regla}>
-                  <div className="cabeza">
-                    <strong>{i.conclusion}</strong>
-                    <span className="regla">{i.regla}</span>
+                  <span className="razonamiento-paso" aria-hidden="true">{String(idx + 1).padStart(2, '0')}</span>
+                  <div className="razonamiento-texto">
+                    <div className="cabeza">
+                      <strong>{i.conclusion}</strong>
+                      <span className="regla">{i.regla}</span>
+                    </div>
+                    <p className="pequeno">{i.explicacion}</p>
                   </div>
-                  <p className="pequeno">{i.explicacion}</p>
                 </li>
               ))}
             </ul>
@@ -381,6 +463,7 @@ function Detalle({ id, onCambio }: { id: number; onCambio: () => void }) {
       </div>
 
       <Tarjeta
+        className={`consulta-panel${v.estado === 'en_consulta' ? ' activa' : ''}`}
         titulo="Consulta"
         subtitulo={v.estado === 'en_consulta' ? 'Registre el diagnóstico y las indicaciones al cerrar' : undefined}
       >
@@ -395,6 +478,9 @@ function Detalle({ id, onCambio }: { id: number; onCambio: () => void }) {
               disabled={accion !== null}
             >
               {accion === 'iniciar' ? 'Iniciando…' : 'Iniciar consulta'}
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M8 5.5v13a1 1 0 0 0 1.5.87l10.4-6.5a1 1 0 0 0 0-1.74L9.5 4.63A1 1 0 0 0 8 5.5Z" />
+              </svg>
             </button>
           </>
         )}
@@ -443,10 +529,20 @@ function Detalle({ id, onCambio }: { id: number; onCambio: () => void }) {
 
         {v.estado === 'atendida' && (
           <>
-            <p className="exito">
-              Consulta cerrada{v.doctorNombre ? ` por ${v.doctorNombre}` : ''}
-              {v.horaFinConsulta ? ` a las ${fmtHora(v.horaFinConsulta)}` : ''}.
-            </p>
+            <div className="consulta-cerrada">
+              <span className="consulta-cerrada-icono" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              </span>
+              <div>
+                <strong>Consulta cerrada</strong>
+                <p className="muted">
+                  {v.doctorNombre ? `Atendida por ${v.doctorNombre}` : 'Registro completado'}
+                  {v.horaFinConsulta ? ` · ${fmtHora(v.horaFinConsulta)}` : ''}
+                </p>
+              </div>
+            </div>
             <div className="resumen-consulta">
               <div>
                 <span>Diagnóstico</span>

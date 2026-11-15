@@ -10,99 +10,57 @@ import type {
 } from '@siarf/shared';
 import { ETIQUETA_ROL, ROLES } from '@siarf/shared';
 import { api, mensajeError } from '../api';
-import { Barra, Cargando, ErrorMsg, IconoAlerta, IconoDocumento, IconoOk, IconoTiempo, IconoUsuarios, Stat, Tarjeta, fmtMin, iniciales, useCarga } from '../ui';
+import type { AdminVista } from '../shell';
+import { Barra, Cargando, ErrorMsg, IconoAlerta, IconoDocumento, IconoOk, IconoTiempo, IconoUsuarios, Paginador, Stat, Tarjeta, fmtMin, iniciales, useCarga, usePaginacion } from '../ui';
 import { Recepcion } from './Recepcion';
 import { Simulacion } from './Simulacion';
 
-const PESTANAS = [
-  { id: 'simulacion', nombre: 'Simulación' },
-  { id: 'metricas', nombre: 'Métricas reales' },
-  { id: 'reglas', nombre: 'Base de conocimiento' },
-  { id: 'usuarios', nombre: 'Usuarios' },
-  { id: 'recepcion', nombre: 'Recepción' },
-] as const;
-type Pestana = (typeof PESTANAS)[number]['id'];
+const INFO: Record<AdminVista, { titulo: string; entradilla: string; sobre: string }> = {
+  simulacion: {
+    sobre: 'Simulación de flujo',
+    titulo: 'Simulador de consultorio',
+    entradilla: 'Pruebe escenarios de llegada y capacidad para anticipar esperas y cuellos de botella.',
+  },
+  metricas: {
+    sobre: 'Datos del consultorio',
+    titulo: 'Métricas reales',
+    entradilla: 'Revise el flujo registrado y use los promedios para calibrar la simulación.',
+  },
+  reglas: {
+    sobre: 'Sistema experto',
+    titulo: 'Base de conocimiento',
+    entradilla: 'Audite, ajuste y valide las reglas que orientan la especialidad y la urgencia.',
+  },
+  usuarios: {
+    sobre: 'Equipo clínico',
+    titulo: 'Usuarios y accesos',
+    entradilla: 'Administre las cuentas del personal, sus roles y sus especialidades.',
+  },
+  recepcion: {
+    sobre: 'Flujo de llegada',
+    titulo: 'Recepción',
+    entradilla: 'Registre pacientes, seleccione síntomas y confirme la orientación del sistema experto.',
+  },
+};
 
-export function Admin() {
-  const [pestana, setPestana] = useState<Pestana>('simulacion');
+export function Admin({ pestana }: { pestana: AdminVista }) {
+  const info = INFO[pestana];
   return (
     <div className="columna admin-contenido">
       <header className="pagina-cab admin-cab">
         <div>
-          <p className="sobre-titulo">Panel de administración</p>
-          <h1>Administración</h1>
-          <p className="muted">Supervise el flujo, ajuste la simulación y gestione al personal.</p>
+          <p className="sobre-titulo">{info.sobre}</p>
+          <h1>{info.titulo}</h1>
+          <p className="muted">{info.entradilla}</p>
         </div>
         <span className="badge consulta sin-punto">Acceso administrador</span>
       </header>
-      <nav className="pestanas" aria-label="Secciones de administración">
-        {PESTANAS.map((p) => (
-          <button key={p.id} className={pestana === p.id ? 'activa' : ''} onClick={() => setPestana(p.id)}>
-            <IconoPestana id={p.id} />
-            {p.nombre}
-          </button>
-        ))}
-      </nav>
       {pestana === 'simulacion' && <Simulacion />}
       {pestana === 'metricas' && <MetricasReales />}
       {pestana === 'reglas' && <Reglas />}
       {pestana === 'usuarios' && <Usuarios />}
       {pestana === 'recepcion' && <Recepcion embebido />}
     </div>
-  );
-}
-
-function IconoPestana({ id }: { id: Pestana }) {
-  const props = {
-    width: 16,
-    height: 16,
-    viewBox: '0 0 24 24',
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 2,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  };
-  if (id === 'simulacion') {
-    return (
-      <svg {...props}>
-        <path d="M3 3v18h18" />
-        <path d="m7 14 3-4 3 3 5-7" />
-      </svg>
-    );
-  }
-  if (id === 'metricas') {
-    return (
-      <svg {...props}>
-        <rect x="3" y="4" width="18" height="16" rx="2" />
-        <path d="M7 15v3M12 10v8M17 13v5" />
-      </svg>
-    );
-  }
-  if (id === 'reglas') {
-    return (
-      <svg {...props}>
-        <path d="M12 3 3 8l9 5 9-5-9-5Z" />
-        <path d="m3 13 9 5 9-5" />
-      </svg>
-    );
-  }
-  if (id === 'usuarios') {
-    return (
-      <svg {...props}>
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-      </svg>
-    );
-  }
-  return (
-    <svg {...props}>
-      <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
-      <rect x="8" y="2" width="8" height="4" rx="1" />
-      <path d="M8 11h8M8 16h5" />
-    </svg>
   );
 }
 
@@ -279,6 +237,8 @@ function Reglas() {
   }
 
   const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const pag = usePaginacion(reglas.data?.length ?? 0, 6);
+  const reglasVisibles = reglas.data?.slice(pag.inicio, pag.fin) ?? [];
 
   return (
     <Tarjeta
@@ -398,7 +358,7 @@ function Reglas() {
               </tr>
             </thead>
             <tbody>
-              {reglas.data.map((r) => (
+              {reglasVisibles.map((r) => (
                 <tr key={r.id} className={r.activa ? '' : 'inactiva'}>
                   <td>{r.codigo}</td>
                   <td>
@@ -407,21 +367,26 @@ function Reglas() {
                   </td>
                   <td>{r.concluyeTipo === 'hecho' ? `hecho: ${r.concluyeValor}` : r.concluyeValor}</td>
                   <td>
-                    <input
-                      className="corto"
-                      type="number"
-                      min={0.05}
-                      max={1}
-                      step={0.05}
-                      defaultValue={r.cf}
-                      onBlur={(e) => void cambiarCf(r, e.target.value)}
-                      aria-label={`CF de ${r.codigo}`}
-                    />
+                    <div className="cf-celda">
+                      <input
+                        className="corto"
+                        type="number"
+                        min={0.05}
+                        max={1}
+                        step={0.05}
+                        defaultValue={r.cf}
+                        onBlur={(e) => void cambiarCf(r, e.target.value)}
+                        aria-label={`CF de ${r.codigo}`}
+                      />
+                      <span className="cf-mini" aria-hidden="true">
+                        <i style={{ width: `${Math.round(r.cf * 100)}%` }} />
+                      </span>
+                    </div>
                   </td>
                   <td>{r.prioridad}</td>
                   <td>{r.urgencia ? <span className="chip chip-urgente">Urgente</span> : <span className="chip chip-normal">Normal</span>}</td>
                   <td>
-                    <span className="chip estado-chip {r.activa ? 'chip-activa' : 'chip-inactiva'}">
+                    <span className={`chip estado-chip ${r.activa ? 'chip-activa' : 'chip-inactiva'}`}>
                       {r.activa ? 'Activa' : 'Inactiva'}
                     </span>{' '}
                     <input
@@ -437,6 +402,14 @@ function Reglas() {
             </tbody>
           </table>
         </div>
+      )}
+      {reglas.data && (
+        <Paginador
+          total={reglas.data.length}
+          pagina={pag.pagina}
+          onCambio={pag.setPagina}
+          etiqueta="reglas"
+        />
       )}
     </Tarjeta>
   );
@@ -489,6 +462,8 @@ function Usuarios() {
   const activos = usuarios.data?.filter((u) => u.activo).length ?? 0;
   const doctores = usuarios.data?.filter((u) => u.rol === 'doctor').length ?? 0;
   const recepcionistas = usuarios.data?.filter((u) => u.rol === 'recepcionista').length ?? 0;
+  const pag = usePaginacion(total, 6);
+  const usuariosVisibles = usuarios.data?.slice(pag.inicio, pag.fin) ?? [];
 
   const nombreEsp = (id: number | null) => especialidades.data?.find((e) => e.id === id)?.nombre ?? '—';
   const consultoriosDe = consultorios.data?.filter((c) => c.especialidadId === Number(f.especialidadId)) ?? [];
@@ -531,7 +506,7 @@ function Usuarios() {
                   <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Especialidad</th><th>Estado</th></tr>
                 </thead>
                 <tbody>
-                  {usuarios.data.map((u) => (
+                  {usuariosVisibles.map((u) => (
                     <tr key={u.id} className={u.activo ? '' : 'inactiva'}>
                       <td>
                         <div className="fila-usuario">
@@ -560,6 +535,14 @@ function Usuarios() {
               </table>
             </div>
           )}
+          {usuarios.data && (
+            <Paginador
+              total={usuarios.data.length}
+              pagina={pag.pagina}
+              onCambio={pag.setPagina}
+              etiqueta="usuarios"
+            />
+          )}
         </Tarjeta>
 
         <Tarjeta className="tarjeta-formulario">
@@ -574,7 +557,7 @@ function Usuarios() {
               <input value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} required minLength={2} />
             </label>
             <label>Correo
-              <input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required />
+              <input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} required autoComplete="off" />
             </label>
             <label>Contraseña inicial (mín. 8)
               <input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required minLength={8} autoComplete="new-password" />

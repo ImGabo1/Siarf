@@ -176,6 +176,122 @@ export function Barra({ valor, etiqueta, alerta = false }: { valor: number; etiq
   );
 }
 
+/** Tramo de páginas con elipsis: 1 2 3 4 5 … 10 / 1 … 4 5 6 … 10. */
+function paginasVisibles(actual: number, total: number): (number | 'puntos')[] {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+
+  const inicio = Math.max(1, Math.min(actual - 2, total - 4));
+  const fin = Math.min(total, inicio + 4);
+  const salida: (number | 'puntos')[] = [];
+
+  if (inicio > 1) {
+    salida.push(1);
+    if (inicio > 2) salida.push('puntos');
+  }
+  for (let p = inicio; p <= fin; p += 1) salida.push(p);
+  if (fin < total) {
+    if (fin < total - 1) salida.push('puntos');
+    salida.push(total);
+  }
+  return salida;
+}
+
+/**
+ * Paginación local para tablas: 6 filas por página y controles compactos.
+ * Devuelve el tramo visible para hacer `datos.slice(inicio, fin)`.
+ */
+export function usePaginacion(total: number, porPagina = 6) {
+  const [pagina, setPagina] = useState(1);
+  const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
+
+  // Si los datos se reducen (una recarga o un filtro), volvemos a la última página válida.
+  useEffect(() => {
+    setPagina((actual) => Math.min(actual, totalPaginas));
+  }, [totalPaginas]);
+
+  // Usamos una página segura en el render para no mostrar una tabla vacía
+  // mientras el efecto corrige el estado tras una recarga.
+  const paginaSegura = Math.min(pagina, totalPaginas);
+  const inicio = (paginaSegura - 1) * porPagina;
+  return {
+    pagina: paginaSegura,
+    setPagina,
+    totalPaginas,
+    inicio,
+    fin: Math.min(total, inicio + porPagina),
+  };
+}
+
+export function Paginador({
+  total,
+  pagina,
+  porPagina = 6,
+  onCambio,
+  etiqueta = 'registros',
+}: {
+  total: number;
+  pagina: number;
+  porPagina?: number;
+  onCambio: (pagina: number) => void;
+  etiqueta?: string;
+}) {
+  const totalPaginas = Math.max(1, Math.ceil(total / porPagina));
+  if (total === 0) return null;
+
+  const inicio = (pagina - 1) * porPagina + 1;
+  const fin = Math.min(total, pagina * porPagina);
+  const paginas = paginasVisibles(pagina, totalPaginas);
+
+  return (
+    <nav className="paginador" aria-label={`Paginación de ${etiqueta}`}>
+      <span className="paginador-info">
+        Mostrando {inicio}–{fin} de {total} {etiqueta}
+      </span>
+      <div className="paginador-controles">
+        <button
+          type="button"
+          className="paginador-flecha"
+          onClick={() => onCambio(pagina - 1)}
+          disabled={pagina <= 1}
+          aria-label="Página anterior"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
+
+        {paginas.map((p, i) =>
+          p === 'puntos' ? (
+            <span key={`puntos-${i}`} className="paginador-puntos" aria-hidden="true">…</span>
+          ) : (
+            <button
+              type="button"
+              key={p}
+              onClick={() => onCambio(p)}
+              aria-current={p === pagina ? 'page' : undefined}
+              aria-label={`Página ${p}`}
+            >
+              {p}
+            </button>
+          ),
+        )}
+
+        <button
+          type="button"
+          className="paginador-flecha"
+          onClick={() => onCambio(pagina + 1)}
+          disabled={pagina >= totalPaginas}
+          aria-label="Página siguiente"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
+      </div>
+    </nav>
+  );
+}
+
 /** Consulta periódica (para colas y paneles que deben mantenerse al día). */
 export function usePolling<T>(fn: () => Promise<T>, ms: number) {
   const [data, setData] = useState<T | null>(null);

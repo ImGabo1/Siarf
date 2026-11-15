@@ -16,12 +16,14 @@ import {
   IconoPulso,
   IconoTiempo,
   IconoUsuarios,
+  Paginador,
   Stat,
   Tarjeta,
   Vacio,
   fmtHora,
   iniciales,
   useCarga,
+  usePaginacion,
   usePolling,
 } from '../ui';
 
@@ -47,6 +49,8 @@ export function Recepcion({ embebido = false }: { embebido?: boolean }) {
   const esperaProm = enEspera.length
     ? Math.round(enEspera.reduce((total, v) => total + v.minutosEspera, 0) / enEspera.length)
     : 0;
+  const pag = usePaginacion(cola.data?.length ?? 0, 6);
+  const colaVisible = cola.data?.slice(pag.inicio, pag.fin) ?? [];
 
   // Evalúa con el sistema experto cada vez que cambian los síntomas o el paciente (con retraso para no saturar).
   const contador = useRef(0);
@@ -292,7 +296,7 @@ export function Recepcion({ embebido = false }: { embebido?: boolean }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {cola.data.map((v) => (
+                    {colaVisible.map((v) => (
                       <tr key={v.id} className={v.prioridad === 'urgente' ? 'fila-urgente' : ''}>
                         <td>
                           {fmtHora(v.horaLlegada)} <span className="muted">({v.minutosEspera} min)</span>
@@ -327,6 +331,14 @@ export function Recepcion({ embebido = false }: { embebido?: boolean }) {
                   </tbody>
                 </table>
               </div>
+            )}
+            {cola.data && (
+              <Paginador
+                total={cola.data.length}
+                pagina={pag.pagina}
+                onCambio={pag.setPagina}
+                etiqueta="pacientes"
+              />
             )}
           </Tarjeta>
         </div>
