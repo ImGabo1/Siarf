@@ -53,7 +53,6 @@ export function Admin({ pestana }: { pestana: AdminVista }) {
           <h1>{info.titulo}</h1>
           <p className="muted">{info.entradilla}</p>
         </div>
-        <span className="badge consulta sin-punto">Acceso administrador</span>
       </header>
       {pestana === 'simulacion' && <Simulacion />}
       {pestana === 'metricas' && <MetricasReales />}
