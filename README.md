@@ -11,21 +11,19 @@ Sistema para hospitales/ambulatorios con dos módulos que comparten base de dato
 
 Todo en **TypeScript** · React · Fastify · PostgreSQL · Vercel (web) + Render (API) + Neon (BD).
 
-## Estado de verificación (léase antes de empezar)
+## Estado de verificación
 
 | Parte | Estado |
 |---|---|
 | `packages/expert` (sistema experto) | ✅ 14 pruebas pasan, tipos correctos |
 | `packages/sim` (simulación) | ✅ 16 pruebas pasan, tipos correctos |
 | `packages/shared` (esquemas Zod) | ✅ tipos correctos, esquemas probados |
-| `apps/api` (backend) | ⚠️ **Escrito pero no compilado ni ejecutado.** Se revisó sintaxis; falta correrlo contra PostgreSQL |
-| `apps/web` (frontend) | ⚠️ **Escrito pero no compilado ni ejecutado.** Falta `npm run build` y probarlo en el navegador |
-| Despliegue (`render.yaml`, `vercel.json`, CI) | ⚠️ Sin probar |
+| `apps/api` (backend) | ✅ Compila (`npm run build -w @siarf/api`) y pasa `typecheck`; probarlo contra PostgreSQL en producción |
+| `apps/web` (frontend) | ✅ Compila (`npm run build -w @siarf/web`) y pasa `typecheck` |
+| `npm test` / `npm run typecheck` / `npm run build` | ✅ 30 pruebas y build completo correctos |
 
-El entorno donde se generó no tenía acceso al registro de npm, por eso **no hay `package-lock.json`**
-y las partes marcadas con ⚠️ pueden tener errores de tipos o de integración. Es de esperar corregir
-detalles al primer `npm install && npm run typecheck`. Los primeros pasos sugeridos están en
-[`docs/tareas-equipo.md`](docs/tareas-equipo.md).
+Hay `package-lock.json` en la raíz: use `npm ci` para una instalación reproducible. Los pasos
+pendientes en equipo siguen en [`docs/tareas-equipo.md`](docs/tareas-equipo.md).
 
 ## Estructura
 
@@ -39,6 +37,9 @@ packages/
   sim/            Motor de simulación de eventos discretos + escenarios
 db/migrations/    SQL del esquema (001_init.sql)
 docs/             Documentación de apoyo
+neon.ts           Política de ramas de Neon
+vercel.json       Configuración de Vercel (build del web desde la raíz)
+render.yaml       Blueprint del backend en Render
 _archivo/         Archivos de una ejecución anterior (se pueden borrar)
 ```
 
@@ -49,7 +50,7 @@ _archivo/         Archivos de una ejecución anterior (se pueden borrar)
 Requisitos: Node 20+ (se recomienda 22) y una base PostgreSQL (Docker o una rama de Neon).
 
 ```bash
-npm install                        # instala todo el monorepo
+npm ci                             # instala todo el monorepo desde package-lock.json
 docker compose up -d               # PostgreSQL local (o use una cadena de Neon)
 
 cp apps/api/.env.example apps/api/.env      # edite JWT_SECRET, ADMIN_EMAIL y ADMIN_PASSWORD
@@ -59,6 +60,11 @@ npm run dev:api                    # http://localhost:3000  (migra y siembra al 
 npm run dev:web                    # http://localhost:5173
 ```
 
+Los scripts `dev`, `migrate` y `seed` de la API también leen un `.env.local` en la raíz del
+repositorio (opción `--env-file-if-exists` de `tsx`), útil para usar la cadena `DATABASE_URL` de una
+rama de Neon sin crear `apps/api/.env`. `.env`, `.env.*` y `.neon` están ignorados por Git: **no suba
+secretos**.
+
 Ingrese con `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Desde **Administración → Usuarios** cree
 recepcionistas y doctores (un doctor necesita especialidad).
 
@@ -66,15 +72,24 @@ Comandos útiles: `npm test` · `npm run typecheck` · `npm run build` · `npm r
 
 ## Despliegue (Neon + Render + Vercel)
 
-1. **Neon:** cree un proyecto y copie la cadena de conexión (use la del *pooler*, con `?sslmode=require`).
-2. **Render:** *New → Blueprint* sobre el repositorio (usa `render.yaml`), o un *Web Service* con
-   build `npm install --include=dev && npm run build -w @siarf/api` y start `npm run start -w @siarf/api`.
-   Variables: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN` (URL de Vercel), `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
-   Al arrancar aplica migraciones y siembra datos (idempotente).
-3. **Vercel:** importe el repositorio, *Root Directory* = `apps/web`, y variable `VITE_API_URL` = URL de Render.
-   Como `apps/web` depende de paquetes del monorepo, active *Include source files outside of the Root Directory*
-   (Settings → General) para que Vercel instale con el `package.json` de la raíz.
+1. **Neon:** cree un proyecto y copie la cadena de conexión del *pooler* (con `?sslmode=require`).
+   El archivo [`neon.ts`](neon.ts) declara la política de ramas: la rama por defecto usa los valores
+   del proyecto y las ramas nuevas caducan a los 7 días.
+2. **Render:** *New → Blueprint* sobre el repositorio (usa [`render.yaml`](render.yaml)), o un
+   *Web Service* con build `npm install --include=dev && npm run build -w @siarf/api` y start
+   `npm run start -w @siarf/api`. Variables: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN` (URL de
+   Vercel), `ADMIN_EMAIL`, `ADMIN_PASSWORD`; opcionales `JWT_EXPIRA`, `TZ_NEGOCIO`, `AUTO_MIGRATE` y
+   `AUTO_SEED`. Al arrancar aplica migraciones y siembra datos (idempotente).
+3. **Vercel:** importe el repositorio con **Root Directory = `.` (la raíz)**. La configuración ya
+   está en [`vercel.json`](vercel.json): `framework: vite`, build
+   `npm run build -w @siarf/web`, salida `apps/web/dist` y reescritura SPA a `index.html`. No hace
+   falta cambiar el Root Directory a `apps/web`. Añada la variable `VITE_API_URL` = URL de Render.
 4. Vuelva a Render y ajuste `CORS_ORIGIN` con la URL final de Vercel.
+
+Los pushes se hacen con la identidad de GitHub **ImGabo1**
+(`207073560+ImGabo1@users.noreply.github.com`), configurada en `.git/config` del repositorio, para
+que Vercel asocie el commit con la cuenta con permisos de despliegue. Los secretos solo se configuran
+en los paneles de Neon/Render/Vercel; nunca se versionan.
 
 Planes gratuitos: Render **duerme** el servicio tras ~15 min sin tráfico y Neon **suspende** la base; el primer
 acceso tarda. La pantalla de login ya «despierta» el servidor al abrirse; para una demo, ábranla unos minutos antes.
