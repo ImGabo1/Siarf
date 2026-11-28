@@ -86,6 +86,10 @@ Comandos útiles: `npm test` · `npm run typecheck` · `npm run build` · `npm r
    falta cambiar el Root Directory a `apps/web`. Añada la variable `VITE_API_URL` = URL de Render.
 4. Vuelva a Render y ajuste `CORS_ORIGIN` con la URL final de Vercel.
 
+Una vez conectado el repositorio en Vercel, cada push a `main` dispara un despliegue automático. Si
+Vercel no mostraba el cambio anterior porque se conectó después del push, basta con hacer un push
+nuevo (o usar **Redeploy** en el panel del proyecto).
+
 Los pushes se hacen con la identidad de GitHub **ImGabo1**
 (`207073560+ImGabo1@users.noreply.github.com`), configurada en `.git/config` del repositorio, para
 que Vercel asocie el commit con la cuenta con permisos de despliegue. Los secretos solo se configuran
